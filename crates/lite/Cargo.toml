@@ -1,0 +1,14 @@
+[package]
+name = "kbok-lite"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "KBOKlaunch-Lite"
+path = "src/main.rs"
+
+[dependencies]
+kbok-core = { path = "../core" }
+eframe = { version = "0.29", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
+tokio = { version = "1", features = ["rt-multi-thread"] }
+open = "5"

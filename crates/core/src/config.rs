@@ -1,0 +1,30 @@
+use crate::dirs::Dirs;
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(default)]
+pub struct Config {
+    pub username: String,
+    pub ram_mb: u32,
+    pub java_path: Option<PathBuf>,
+    pub last_version: Option<String>,
+    pub show_snapshots: bool,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self { username: "Player".into(), ram_mb: 2048, java_path: None, last_version: None, show_snapshots: false }
+    }
+}
+
+impl Config {
+    pub fn load(dirs: &Dirs) -> Self {
+        std::fs::read(dirs.root.join("config.json")).ok()
+            .and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    }
+    pub fn save(&self, dirs: &Dirs) {
+        let _ = std::fs::create_dir_all(&dirs.root);
+        if let Ok(b) = serde_json::to_vec_pretty(self) { let _ = std::fs::write(dirs.root.join("config.json"), b); }
+    }
+}
