@@ -4,7 +4,7 @@ use std::sync::Arc;
 #[tokio::main]
 async fn main() -> kbok_core::Result<()> {
     let a: Vec<String> = std::env::args().collect();
-    let dirs = Dirs::default_root();
+    let dirs = Dirs::resolve();
     let c = kbok_core::http_client();
     match a.get(1).map(String::as_str) {
         Some("list") => {

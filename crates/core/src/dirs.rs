@@ -9,7 +9,17 @@ impl Dirs {
     pub fn new(root: PathBuf) -> Self {
         Self { root }
     }
-    /// %APPDATA%\.kboklaunch на Windows, ~/.kboklaunch на остальных.
+    /// Портативный режим: если рядом с exe лежит папка `KBOKdata`, всё хранится в ней.
+    /// Иначе: %APPDATA%\.kboklaunch (Windows) или ~/.kboklaunch.
+    pub fn resolve() -> Self {
+        if let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.join("KBOKdata"))) {
+            if dir.is_dir() { return Self::new(dir); }
+        }
+        Self::default_root()
+    }
+    pub fn is_portable(&self) -> bool {
+        self.root.file_name().map(|n| n == "KBOKdata").unwrap_or(false)
+    }
     pub fn default_root() -> Self {
         let base = std::env::var_os("APPDATA")
             .or_else(|| std::env::var_os("HOME"))
@@ -24,5 +34,6 @@ impl Dirs {
     pub fn assets(&self) -> PathBuf { self.root.join("assets") }
     pub fn natives(&self, id: &str) -> PathBuf { self.root.join("natives").join(id) }
     pub fn runtime(&self) -> PathBuf { self.root.join("runtime") }
+    pub fn skins(&self) -> PathBuf { self.root.join("skins") }
     pub fn instances(&self) -> PathBuf { self.root.join("instances") }
 }

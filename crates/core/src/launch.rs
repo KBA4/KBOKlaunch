@@ -9,6 +9,7 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{Child, Command};
 use tokio::sync::mpsc;
 
+#[derive(Clone)]
 pub struct LaunchOpts {
     pub java: PathBuf,
     pub game_dir: PathBuf,
@@ -24,6 +25,44 @@ pub struct LogLine { pub is_err: bool, pub text: String }
 pub struct GameProcess {
     pub child: Child,
     pub logs: mpsc::Receiver<LogLine>,
+}
+
+
+/// Версии до 1.6 (alpha/beta/<=1.5.2): аргументы вида "<ник> <сессия> --gameDir ..." без --username.
+pub fn is_legacy(r: &Resolved) -> bool {
+    r.jvm_args.is_empty()
+        && r.legacy_args.as_deref().map(|a| a.contains("${auth_session}") && !a.contains("--username")).unwrap_or(false)
+}
+
+#[derive(serde::Deserialize, Default)]
+struct IndexFlags {
+    #[serde(default, rename = "virtual")] virt: bool,
+    #[serde(default)] map_to_resources: bool,
+    #[serde(default)] objects: HashMap<String, IndexObj>,
+}
+#[derive(serde::Deserialize)]
+struct IndexObj { hash: String }
+
+fn read_index(dirs: &Dirs, id: &str) -> IndexFlags {
+    std::fs::read(dirs.assets().join("indexes").join(format!("{id}.json"))).ok()
+        .and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+}
+
+/// Старые версии ждут ассеты с «настоящими» именами файлов:
+/// `virtual` — в assets/virtual/<id>, `map_to_resources` — в <gameDir>/resources.
+pub fn prepare_assets(dirs: &Dirs, r: &Resolved, game_dir: &std::path::Path) -> Result<()> {
+    let Some(ai) = &r.asset_index else { return Ok(()) };
+    let idx = read_index(dirs, &ai.id);
+    let target = if idx.virt { dirs.assets().join("virtual").join(&ai.id) }
+        else if idx.map_to_resources { game_dir.join("resources") } else { return Ok(()) };
+    for (name, o) in &idx.objects {
+        let dest = target.join(name);
+        if dest.exists() { continue; }
+        let src = dirs.assets().join("objects").join(&o.hash[..2]).join(&o.hash);
+        if let Some(p) = dest.parent() { std::fs::create_dir_all(p)?; }
+        let _ = std::fs::copy(src, dest);
+    }
+    Ok(())
 }
 
 fn subst(s: &str, vars: &HashMap<&str, String>) -> String {
@@ -59,7 +98,8 @@ pub fn build_args(dirs: &Dirs, r: &Resolved, o: &LaunchOpts) -> Vec<String> {
     vars.insert("version_type", r.kind.clone());
     vars.insert("game_directory", s(o.game_dir.clone()));
     vars.insert("assets_root", s(dirs.assets()));
-    vars.insert("game_assets", s(dirs.assets()));
+    let virt = r.asset_index.as_ref().map(|a| read_index(dirs, &a.id).virt).unwrap_or(false);
+    vars.insert("game_assets", s(if virt { dirs.assets().join("virtual").join(r.asset_index.as_ref().map(|a| a.id.as_str()).unwrap_or("legacy")) } else { dirs.assets() }));
     vars.insert("assets_index_name", r.asset_index.as_ref().map(|a| a.id.clone()).unwrap_or_default());
     vars.insert("natives_directory", s(dirs.natives(&r.id)));
     vars.insert("library_directory", s(dirs.libraries()));
@@ -91,9 +131,25 @@ pub fn build_args(dirs: &Dirs, r: &Resolved, o: &LaunchOpts) -> Vec<String> {
 }
 
 pub async fn launch(dirs: &Dirs, r: &Resolved, o: &LaunchOpts) -> Result<GameProcess> {
+    let mut o = o.clone();
+    let legacy = is_legacy(r);
+    let home = o.game_dir.clone();
+    if legacy {
+        // Старые версии кладут данные в <APPDATA|user.home>/.minecraft: подменяем «дом»,
+        // чтобы каждая версия жила в своей папке instances/<версия>/.minecraft
+        o.game_dir = home.join(".minecraft");
+        o.extra_jvm.push(format!("-Duser.home={}", home.display()));
+        o.extra_jvm.push(format!("-Dminecraft.applet.TargetDirectory={}", o.game_dir.display()));
+    }
     tokio::fs::create_dir_all(&o.game_dir).await?;
+    {
+        let (d, rr, g) = (dirs.clone(), r.clone(), o.game_dir.clone());
+        tokio::task::spawn_blocking(move || prepare_assets(&d, &rr, &g))
+            .await.map_err(|e| crate::Error::Other(e.to_string()))??;
+    }
     let mut cmd = Command::new(&o.java);
-    cmd.args(build_args(dirs, r, o))
+    if legacy { cmd.env("APPDATA", &home); }
+    cmd.args(build_args(dirs, r, &o))
         .current_dir(&o.game_dir)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

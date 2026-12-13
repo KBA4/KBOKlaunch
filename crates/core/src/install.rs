@@ -109,3 +109,35 @@ fn extract_natives(jars: &[std::path::PathBuf], out: &std::path::Path) -> Result
     }
     Ok(())
 }
+
+/// Версии, которые уже скачаны и готовы к запуску.
+pub fn installed_versions(dirs: &Dirs) -> HashSet<String> {
+    let mut out = HashSet::new();
+    let Ok(rd) = std::fs::read_dir(dirs.versions()) else { return out };
+    for e in rd.flatten() {
+        let id = e.file_name().to_string_lossy().into_owned();
+        let Ok(j) = read_json(dirs, &id) else { continue };
+        let jar_ok = match &j.inherits_from {
+            Some(p) => dirs.version_jar(p).exists(),
+            None => dirs.version_jar(&id).exists(),
+        };
+        if jar_ok { out.insert(id); }
+    }
+    out
+}
+
+/// Удаляет версию: jar, json, нативы. Общие библиотеки и ассеты не трогаем,
+/// ими пользуются другие версии. `with_data` дополнительно удаляет миры и настройки.
+pub fn delete_version(dirs: &Dirs, id: &str, with_data: bool) -> Result<()> {
+    if id.is_empty() || id.contains(['/', '\\']) || id.contains("..") {
+        return Err(Error::Other("некорректное имя версии".into()));
+    }
+    for p in [dirs.versions().join(id), dirs.natives(id)] {
+        if p.exists() { std::fs::remove_dir_all(p)?; }
+    }
+    if with_data {
+        let p = dirs.instances().join(id);
+        if p.exists() { std::fs::remove_dir_all(p)?; }
+    }
+    Ok(())
+}

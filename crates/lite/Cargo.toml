@@ -1,6 +1,6 @@
 [package]
 name = "kbok-lite"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 
 [[bin]]
@@ -12,3 +12,4 @@ kbok-core = { path = "../core" }
 eframe = { version = "0.29", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
 tokio = { version = "1", features = ["rt-multi-thread"] }
 open = "5"
+image = { version = "0.25", default-features = false, features = ["png"] }
