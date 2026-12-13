@@ -1,21 +1,31 @@
 # KBOKlaunch
 
-Лаунчер Minecraft на Rust. Две версии: **Lite** (минимум, максимум скорости) и полная (в разработке).
+Лаунчер Minecraft на Rust. Две версии: **Lite** (готова) и полная (в разработке).
 
 ## Состав
-- `crates/core` — общее ядро: манифест, параллельная загрузка с проверкой SHA-1, библиотеки/ассеты/нативы,
-  наследование версий (Fabric/Quilt), поиск и скачивание Java (Temurin), сборка аргументов, запуск, офлайн-UUID.
-- `crates/lite` — Lite-версия (egui): версия, ИГРАТЬ, ник, настройки (ОЗУ/Java), ярлык, ссылка на Telegram.
+- `crates/core` — общее ядро: манифест Mojang (релизы, снапшоты, beta, alpha), параллельная загрузка с SHA-1,
+  библиотеки/ассеты/нативы, профили Fabric/Quilt, автопоиск Java (с кэшем), скачивание JRE, запуск,
+  удаление версий, поддержка старых версий (до 1.5.2) и офлайн-UUID.
+- `crates/lite` — Lite-версия (egui) в стиле Minecraft Bedrock.
 - `crates/cli` — консольный запуск для отладки: `kbok list`, `kbok play 1.21.4 Ник`.
+
+## Где что лежит
+- Лаунчер — один exe, установка не нужна.
+- Данные: `%APPDATA%\.kboklaunch` (Windows) или `~/.kboklaunch`.
+  `versions/`, `libraries/`, `assets/` — общие для всех версий; `instances/<версия>/` — миры и настройки конкретной версии.
+- Портативный режим: создай папку `KBOKdata` рядом с exe, и всё будет храниться в ней.
+
+## Java
+Лаунчер ищет Java на ПК (Program Files, JAVA_HOME, PATH, папки официального лаунчера, Prism, Modrinth) и кэширует
+результат в `java_cache.json`. Скачивает Temurin JRE только если подходящей нет. Выбрать Java вручную можно в настройках.
 
 ## Сборка
     cargo test -p kbok-core
     cargo run --release -p kbok-lite
-Релиз exe собирается в GitHub Actions: push тега `v0.1.0` создаёт релиз с `KBOKlaunch-Lite.exe`.
+Релиз exe собирается в GitHub Actions: тег `v0.2.0` создаёт релиз с `KBOKlaunch-Lite.exe`.
+Ярлык: `KBOKlaunch-Lite.exe --play 1.21.4` запускает игру без окна лаунчера.
 
-## Ярлык
-`KBOKlaunch-Lite.exe --play 1.21.4` сразу запускает игру без интерфейса настроек.
-
-## Статус
-Проверено тестами: правила версий, UUID, слияние Fabric-профиля, аргументы запуска, загрузчик (локальный сервер).
-Не проверено вживую: скачивание с серверов Mojang/Adoptium и реальный запуск игры — нужен первый прогон на Windows.
+## Лицензии ресурсов
+- Шрифт Monocraft (SIL OFL 1.1) — `crates/lite/assets/Monocraft-OFL.txt`.
+- Иконки и текстура Стива взяты из github.com/Mojang/bedrock-samples и подпадают под Minecraft EULA.
+  Для личного использования это нормально; при публичном распространении сверься с Minecraft Usage Guidelines.
