@@ -9,6 +9,12 @@ pub const ROW_SEL: Color32 = Color32::from_rgb(0x2f, 0x6a, 0x1f);
 pub const TEXT: Color32 = Color32::from_rgb(0xf2, 0xf2, 0xf2);
 pub const MUTED: Color32 = Color32::from_rgb(0xb8, 0xb9, 0xbc);
 pub const GREEN: Color32 = Color32::from_rgb(0x3c, 0x85, 0x27);
+pub const TITLE: Color32 = Color32::from_rgb(0x0e, 0x10, 0x14);
+pub const SIDE: Color32 = Color32::from_rgb(0x11, 0x14, 0x19);
+pub const CARD: Color32 = Color32::from_rgb(0x1b, 0x1f, 0x27);
+pub const LINE: Color32 = Color32::from_rgb(0x2a, 0x30, 0x3a);
+pub const GREEN_BRIGHT: Color32 = Color32::from_rgb(0x6f, 0xe0, 0x3a);
+pub const GREEN_DARK: Color32 = Color32::from_rgb(0x2f, 0x7d, 0x16);
 pub const ERR: Color32 = Color32::from_rgb(0xff, 0x8a, 0x80);
 
 #[derive(Clone, Copy, PartialEq)]
