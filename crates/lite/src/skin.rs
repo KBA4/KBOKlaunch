@@ -41,6 +41,22 @@ pub fn front_preview(bytes: &[u8]) -> Option<ColorImage> {
     Some(ColorImage::from_rgba_unmultiplied([16, 32], &out))
 }
 
+/// Голова 8x8 (с наложенным слоем) для аватара в боковой панели.
+pub fn head(bytes: &[u8]) -> Option<ColorImage> {
+    let img = image::load_from_memory(bytes).ok()?.to_rgba8();
+    if img.width() != 64 || img.height() < 32 { return None; }
+    let mut out = vec![0u8; 8 * 8 * 4];
+    for (sx, sy) in [(8u32, 8u32), (40, 8)] {
+        for y in 0..8 { for x in 0..8 {
+            let p = img.get_pixel(sx + x, sy + y).0;
+            if p[3] < 128 { continue; }
+            let i = ((y * 8 + x) * 4) as usize;
+            out[i..i + 3].copy_from_slice(&p[..3]); out[i + 3] = 255;
+        } }
+    }
+    Some(ColorImage::from_rgba_unmultiplied([8, 8], &out))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

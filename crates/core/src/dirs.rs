@@ -34,6 +34,7 @@ impl Dirs {
     pub fn assets(&self) -> PathBuf { self.root.join("assets") }
     pub fn natives(&self, id: &str) -> PathBuf { self.root.join("natives").join(id) }
     pub fn runtime(&self) -> PathBuf { self.root.join("runtime") }
+    pub fn capes(&self) -> PathBuf { self.root.join("capes") }
     pub fn skins(&self) -> PathBuf { self.root.join("skins") }
     pub fn instances(&self) -> PathBuf { self.root.join("instances") }
 }

@@ -5,9 +5,7 @@ use crate::Result;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::process::Stdio;
-use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{Child, Command};
-use tokio::sync::mpsc;
 
 #[derive(Clone)]
 pub struct LaunchOpts {
@@ -17,16 +15,30 @@ pub struct LaunchOpts {
     pub ram_mb: u32,
     pub extra_jvm: Vec<String>,
     pub window: Option<(u32, u32)>,
+    /// куда писать вывод игры; лаунчер можно закрыть, игра продолжит работу
+    pub log_file: Option<PathBuf>,
 }
-
-#[derive(Debug, Clone)]
-pub struct LogLine { pub is_err: bool, pub text: String }
 
 pub struct GameProcess {
     pub child: Child,
-    pub logs: mpsc::Receiver<LogLine>,
+    pub log_path: PathBuf,
 }
 
+/// Последние `n` строк лога (читаем только хвост файла).
+pub fn tail_log(path: &std::path::Path, n: usize) -> Vec<String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let Ok(mut f) = std::fs::File::open(path) else { return vec![] };
+    let len = f.metadata().map(|m| m.len()).unwrap_or(0);
+    let start = len.saturating_sub(16 * 1024);
+    let _ = f.seek(SeekFrom::Start(start));
+    let mut buf = Vec::new();
+    let _ = f.read_to_end(&mut buf);
+    let text = String::from_utf8_lossy(&buf).into_owned();
+    let mut lines: Vec<String> = text.lines().map(String::from).collect();
+    if start > 0 && !lines.is_empty() { lines.remove(0); }
+    let k = lines.len().saturating_sub(n);
+    lines.split_off(k)
+}
 
 /// Версии до 1.6 (alpha/beta/<=1.5.2): аргументы вида "<ник> <сессия> --gameDir ..." без --username.
 pub fn is_legacy(r: &Resolved) -> bool {
@@ -147,31 +159,21 @@ pub async fn launch(dirs: &Dirs, r: &Resolved, o: &LaunchOpts) -> Result<GamePro
         tokio::task::spawn_blocking(move || prepare_assets(&d, &rr, &g))
             .await.map_err(|e| crate::Error::Other(e.to_string()))??;
     }
+    let log_path = o.log_file.clone().unwrap_or_else(|| home.join("kbok-launch.log"));
+    if let Some(p) = log_path.parent() { tokio::fs::create_dir_all(p).await?; }
+    let log = std::fs::File::create(&log_path)?;
     let mut cmd = Command::new(&o.java);
     if legacy { cmd.env("APPDATA", &home); }
     cmd.args(build_args(dirs, r, &o))
         .current_dir(&o.game_dir)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
+        .stdin(Stdio::null())
+        .stdout(Stdio::from(log.try_clone()?))
+        .stderr(Stdio::from(log))
         .kill_on_drop(false);
     #[cfg(windows)]
     cmd.creation_flags(0x0800_0000); // без чёрного окна консоли
-    let mut child = cmd.spawn()?;
-    let (tx, rx) = mpsc::channel(1024);
-    if let Some(out) = child.stdout.take() {
-        let tx = tx.clone();
-        tokio::spawn(async move {
-            let mut l = BufReader::new(out).lines();
-            while let Ok(Some(t)) = l.next_line().await { let _ = tx.send(LogLine { is_err: false, text: t }).await; }
-        });
-    }
-    if let Some(err) = child.stderr.take() {
-        tokio::spawn(async move {
-            let mut l = BufReader::new(err).lines();
-            while let Ok(Some(t)) = l.next_line().await { let _ = tx.send(LogLine { is_err: true, text: t }).await; }
-        });
-    }
-    Ok(GameProcess { child, logs: rx })
+    let child = cmd.spawn()?;
+    Ok(GameProcess { child, log_path })
 }
 
 #[cfg(test)]
@@ -197,7 +199,7 @@ mod tests {
         }
         let r = resolve(&dirs, "fabric-1.21.4").unwrap();
         assert_eq!(r.jar_id, "1.21.4");
-        let o = LaunchOpts { java: "java".into(), game_dir: root.join("g"), account: Account::offline("Steve"), ram_mb: 2048, extra_jvm: vec![], window: None };
+        let o = LaunchOpts { java: "java".into(), game_dir: root.join("g"), account: Account::offline("Steve"), ram_mb: 2048, extra_jvm: vec![], window: None, log_file: None };
         let a = build_args(&dirs, &r, &o);
         assert!(a.contains(&"net.fabricmc.loader.impl.launch.knot.KnotClient".to_string()));
         assert!(a.contains(&"Steve".to_string()));

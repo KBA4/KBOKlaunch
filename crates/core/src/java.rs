@@ -168,3 +168,22 @@ pub async fn download_java(client: &reqwest::Client, dirs: &Dirs, major: u32) ->
     let _ = std::fs::remove_file(cache_file(dirs));
     runtime_java(dirs, major).ok_or_else(|| Error::Other("Java скачана, но java не найден".into()))
 }
+
+#[derive(Deserialize)]
+struct Available { most_recent_feature_release: u32 }
+
+/// Самая свежая мажорная версия Java, доступная в Adoptium.
+pub async fn latest_java_major(client: &reqwest::Client) -> Result<u32> {
+    let a: Available = client.get("https://api.adoptium.net/v3/info/available_releases").send().await?.error_for_status()?.json().await?;
+    Ok(a.most_recent_feature_release)
+}
+
+#[cfg(test)]
+mod latest_tests {
+    use super::*;
+    #[test]
+    fn parses_available_releases() {
+        let a: Available = serde_json::from_str(r#"{"available_lts_releases":[8,11,17,21],"available_releases":[8,11,17,21,25],"most_recent_feature_release":25,"most_recent_lts":21}"#).unwrap();
+        assert_eq!(a.most_recent_feature_release, 25);
+    }
+}
