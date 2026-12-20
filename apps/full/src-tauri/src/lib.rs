@@ -1,5 +1,5 @@
 use futures_util::future::join_all;
-use kbok_core::network::{http_client_with_proxy_timeout, ProxyMode};
+use reqwest::{Client, Proxy, Url};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -112,21 +112,45 @@ fn validate_settings(settings: &LauncherSettings) -> Result<(), String> {
         return Err("Неизвестный язык интерфейса".into());
     }
     if settings.proxy_mode == "custom" {
-        kbok_core::network::validate_proxy_url(&settings.proxy_url).map_err(|error| error.to_string())?;
+        validate_proxy_url(&settings.proxy_url)?;
     }
     Ok(())
 }
 
-fn build_http_client(settings: &LauncherSettings) -> Result<reqwest::Client, String> {
+fn validate_proxy_url(value: &str) -> Result<(), String> {
+    let url = Url::parse(value.trim()).map_err(|_| "Укажи корректный URL прокси".to_string())?;
+    if !["http", "https", "socks5"].contains(&url.scheme()) {
+        return Err("Поддерживаются HTTP, HTTPS и SOCKS5-прокси".into());
+    }
+    if url.host_str().is_none() || url.port_or_known_default().is_none() {
+        return Err("В адресе прокси должен быть указан сервер и порт".into());
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err("Учётные данные в URL прокси пока не поддерживаются".into());
+    }
+    Ok(())
+}
+
+fn build_http_client(settings: &LauncherSettings) -> Result<Client, String> {
     validate_settings(settings)?;
-    let mode = match settings.proxy_mode.as_str() {
-        "system" => ProxyMode::System,
-        "none" => ProxyMode::Disabled,
-        "custom" => ProxyMode::Custom(settings.proxy_url.trim().to_string()),
+    let mut builder = Client::builder()
+        .user_agent(concat!("KBOKlaunch/", env!("CARGO_PKG_VERSION")))
+        .connect_timeout(Duration::from_secs(8))
+        .timeout(Duration::from_secs(8));
+
+    match settings.proxy_mode.as_str() {
+        // reqwest honours HTTP_PROXY / HTTPS_PROXY / ALL_PROXY in system mode.
+        "system" => {}
+        "none" => builder = builder.no_proxy(),
+        "custom" => {
+            validate_proxy_url(&settings.proxy_url)?;
+            let proxy = Proxy::all(settings.proxy_url.trim())
+                .map_err(|_| "Не удалось разобрать адрес прокси".to_string())?;
+            builder = builder.proxy(proxy);
+        }
         _ => return Err("Неизвестный режим прокси".into()),
-    };
-    http_client_with_proxy_timeout(mode, Duration::from_secs(8), Duration::from_secs(8))
-        .map_err(|error| error.to_string())
+    }
+    builder.build().map_err(|_| "Не удалось создать сетевой клиент".into())
 }
 
 fn proxy_cache_key(settings: &LauncherSettings) -> String {
@@ -196,8 +220,8 @@ fn core_data_directory() -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{build_http_client, proxy_cache_key, LauncherSettings};
-    use kbok_core::network::{http_client_with_proxy, validate_proxy_url, ProxyMode};
+    use super::{build_http_client, proxy_cache_key, validate_proxy_url, LauncherSettings};
+    use reqwest::{Client, Proxy};
 
     #[test]
     fn default_settings_use_safe_defaults() {
@@ -245,9 +269,8 @@ mod tests {
         settings.proxy_mode = "custom".into();
         settings.proxy_url = "socks5://127.0.0.1:1080".into();
         assert!(build_http_client(&settings).is_ok());
-        assert!(http_client_with_proxy(ProxyMode::System).is_ok());
-        assert!(http_client_with_proxy(ProxyMode::Disabled).is_ok());
-        assert!(http_client_with_proxy(ProxyMode::Custom("socks5://127.0.0.1:1080".into())).is_ok());
+        assert!(Client::builder().build().is_ok());
+        assert!(Proxy::all("http://127.0.0.1:8080").is_ok());
     }
 
     #[test]
