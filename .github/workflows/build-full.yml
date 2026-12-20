@@ -50,7 +50,7 @@ jobs:
         run: npm install
       - name: Generate Tauri application icons
         working-directory: apps/full
-        run: npm run tauri -- icon ../../crates/lite/assets/logo.png --fit contain
+        run: npm run tauri -- icon ../../crates/lite/assets/logo.png --fit contain --output src-tauri/icons
       - name: Build Tauri full app
         working-directory: apps/full
         run: npm run tauri build
