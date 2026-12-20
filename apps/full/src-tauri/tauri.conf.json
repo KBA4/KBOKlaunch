@@ -1,0 +1,34 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "KBOKlaunch",
+  "version": "0.1.0",
+  "identifier": "ru.kboklaunch.full",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "KBOKlaunch",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 760,
+        "minHeight": 620,
+        "decorations": false,
+        "resizable": true,
+        "backgroundColor": "#14171c"
+      }
+    ],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Game",
+    "shortDescription": "Лаунчер Minecraft",
+    "longDescription": "Полная версия KBOKlaunch для Minecraft Java Edition"
+  }
+}

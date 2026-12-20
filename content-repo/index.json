@@ -1,0 +1,11 @@
+{
+ "schema": 1,
+ "files": {
+  "telegram.json": "b4db34c6375894d375e6a3b9abcac03183135083177c7dcd71179f77c113dcbd",
+  "servers.json": "74c08dc89c2512257be3be421d154578a2a7c2e063276d884c465857325307de",
+  "panorama_map.json": "d00b21db04c79ef125bbc2064adb05929a60ea6b9734d59d7e0011b2e14c26a7",
+  "versions.json": "6cd2b84d1065757a939e200e044006b31ef169ba0610ddd73bb8ee356419ca7b",
+  "panoramas/nether.pano.json": "e43aeb4335ed439ac76f3466deed4f3114ebaf4d90952bdfcb007977a6dc5cec",
+  "panoramas/village.pano.json": "74d0a1cb67e8dc37e6a4b454a0013ecd614683f1fdee57122ccf461f9b2f04aa"
+ }
+}
