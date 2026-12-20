@@ -17,4 +17,5 @@ tauri = { version = "2", features = [] }
 kbok-core = { path = "../../../crates/core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+reqwest = { version = "0.11", default-features = false, features = ["rustls-tls", "json", "socks"] }
 futures-util = "0.3"
